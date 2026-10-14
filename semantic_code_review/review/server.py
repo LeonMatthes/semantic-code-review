@@ -59,7 +59,6 @@ _CLOSE = object()
 #: to the session, which 404s on anything the document does not know.
 _EXPLAINER_SECTION_PREFIX = "/explainer/section/"
 
-_WAIT_DEFAULT_TIMEOUT = 1800.0
 _WAIT_MAX_TIMEOUT = 3600.0
 
 #: `POST /comments/<id>/<action>` — the lifecycle gestures on one comment.
@@ -291,21 +290,20 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _handle_wait(self) -> None:
         """`GET /wait?timeout=S` — Claude's end of the stream: block up to
-        `timeout` seconds for the next batch. The query value is a URL
-        component, so parsing it is the transport's job; it is capped so a
-        handler thread never outlives the idle clock by much.
+        `timeout` seconds for the next batch, or indefinitely when omitted.
         """
         query = urllib.parse.urlparse(self.path).query
-        raw = (urllib.parse.parse_qs(query).get("timeout") or [str(_WAIT_DEFAULT_TIMEOUT)])[0]
+        raw = (urllib.parse.parse_qs(query).get("timeout") or [None])[0]
         try:
-            timeout = float(raw)
+            timeout = None if raw is None else float(raw)
         except (TypeError, ValueError):
             self._json(400, {"error": "timeout must be a number of seconds"})
             return
-        if timeout < 0:
+        if timeout is not None and timeout < 0:
             self._json(400, {"error": "timeout must be a number of seconds"})
             return
-        timeout = min(timeout, _WAIT_MAX_TIMEOUT)
+        if timeout is not None:
+            timeout = min(timeout, _WAIT_MAX_TIMEOUT)
         self._dispatch(lambda: self.ctx.session.wait_for_batch(timeout=timeout))
 
     #: Whitelist of asset basenames that may be served via /static/.

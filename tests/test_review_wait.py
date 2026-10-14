@@ -67,7 +67,7 @@ def _post(url: str, body: dict | None = None) -> dict:
         return json.load(r)
 
 
-def _wait(run_dir: paths.RunDir, *, timeout: float = 5) -> tuple[int, str, str]:
+def _wait(run_dir: paths.RunDir, *, timeout: float | None = None) -> tuple[int, str, str]:
     out, err = io.StringIO(), io.StringIO()
     code = stream.run_wait(run_dir, timeout=timeout, out=out, err=err)
     return code, out.getvalue(), err.getvalue()
@@ -97,7 +97,7 @@ def _wait_in_background(server: ReviewServer, run_dir: paths.RunDir) -> tuple[th
     result: dict = {}
 
     def run() -> None:
-        code, out, err = _wait(run_dir, timeout=10)
+        code, out, err = _wait(run_dir)
         result.update({"code": code, "out": out, "err": err})
 
     t = threading.Thread(target=run, daemon=True)
@@ -296,18 +296,29 @@ def test_an_unknown_run_id_exits_2(runs_root: Path) -> None:
     assert "unknown run id 'no-such-run'" in err
 
 
-def test_the_cli_surface(server, run_dir: paths.RunDir, runs_root: Path) -> None:
+@pytest.mark.parametrize("timeout_arguments", [[], ["--wait-timeout", "5"]])
+def test_the_cli_surface(server, run_dir: paths.RunDir, runs_root: Path, monkeypatch, timeout_arguments) -> None:
     """`scr review --wait <run_id> --runs-root … --wait-timeout N`."""
     _post(server.url() + "/comments", {"id": "c1", "file": "a.py", "side": "new", "line": 5, "body": "five"})
     _post(server.url() + "/comments/c1/send")
+    requests = []
+    original_urlopen = urllib.request.urlopen
+
+    def record_urlopen(url, *, timeout):
+        requests.append((url, timeout))
+        return original_urlopen(url, timeout=timeout)
+
+    monkeypatch.setattr(urllib.request, "urlopen", record_urlopen)
 
     result = CliRunner().invoke(
-        app, ["review", "--wait", run_dir.slug, "--runs-root", str(runs_root), "--wait-timeout", "5"]
+        app, ["review", "--wait", run_dir.slug, "--runs-root", str(runs_root), *timeout_arguments]
     )
 
     assert result.exit_code == 0, result.output
     assert result.stdout.startswith("status: batch\n")
     assert "## c1 — new — a.py:5 (new)" in result.stdout
+    expected_request = (server.url() + "/wait?timeout=5", 35) if timeout_arguments else (server.url() + "/wait", None)
+    assert requests == [expected_request]
 
     missing = CliRunner().invoke(app, ["review", "--wait", "nope", "--runs-root", str(runs_root)])
     assert missing.exit_code == 2

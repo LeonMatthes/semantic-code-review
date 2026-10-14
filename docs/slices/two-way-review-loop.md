@@ -31,7 +31,8 @@ writes `server.json` (`{port, pid, started_at, url}`, later joined by the build 
 removes it on exit; it exits after `--timeout` idle seconds with no
 request, no open viewer and no `--wait` attached. `scr review --wait
 <run_id> [--wait-timeout 540] [--runs-root …]` long-polls `GET
-/wait?timeout=S`; the first stdout line is `status: batch` (then `# Batch
+/wait` indefinitely by default, or `GET /wait?timeout=S` with an explicit
+timeout; the first stdout line is `status: batch` (then `# Batch
 <n> for <run_id>` and per comment `## <id> — new|revised|withdrawn|reply —
 <file>:<line> (<side>)[ — in reply to <id>]`, the body quoted, the
 anchored code ±2 lines in a fence), `status: nothing-yet`, or `status:

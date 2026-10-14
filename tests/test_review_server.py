@@ -489,14 +489,15 @@ def test_an_attached_wait_is_not_idle(server) -> None:
     assert result["done"] is False  # and it runs out once the wait detaches
 
 
-def test_wait_hands_a_sent_batch_over_and_flips_listening(server, run_dir: paths.RunDir) -> None:
+@pytest.mark.parametrize("query", ["", "?timeout=5"])
+def test_wait_hands_a_sent_batch_over_and_flips_listening(server, run_dir: paths.RunDir, query: str) -> None:
     run_dir.head.mkdir()
     (run_dir.head / "a.py").write_text("one\ntwo\nthree\n", encoding="utf-8")
     _request(server.url() + "/comments", "POST", {"id": "c1", "file": "a.py", "side": "new", "line": 2, "body": "hm"})
     code, sent = _request(server.url() + "/comments/c1/send", "POST", {})
     assert (code, sent) == (200, {"batch_no": 1, "comment_ids": ["c1"]})
 
-    code, body = _request(server.url() + "/wait?timeout=5")
+    code, body = _request(server.url() + "/wait" + query)
 
     assert code == 200
     assert body["status"] == "batch" and body["batch_no"] == 1 and body["run_id"] == run_dir.slug

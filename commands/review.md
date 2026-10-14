@@ -103,12 +103,12 @@ scr review --wait <run_id>
 
 Tell the user in one sentence that the viewer is open and you are listening. Then carry on with whatever else they ask; you do not need to sit idle.
 
-`--wait` blocks for up to 1800 seconds (30 minutes; override with `--wait-timeout`) and prints one of three outcomes. **The first stdout line names the outcome** — never infer it from the prose:
+`--wait` blocks indefinitely by default; `--wait-timeout` sets a limit in seconds. It prints one of three outcomes. **The first stdout line names the outcome** — never infer it from the prose:
 
 | First line | Meaning | Exit |
 |---|---|---|
 | `status: batch` | A batch arrived; the rest of stdout is the batch as markdown. | 0 |
-| `status: nothing-yet` | Nothing was sent in the window; the review is still open. | 0 |
+| `status: nothing-yet` | An explicit `--wait-timeout` expired; the review is still open. | 0 |
 | `status: ended` | The server has gone; the rest of stdout is today's list of every comment you never received. | 0 |
 
 Exit 2 means an error: an unknown run id, or a server that is up but refused the request. Show the message to the user and stop.
@@ -167,7 +167,7 @@ The review is over: the tab has been closed for the idle period, or the server w
 
 ## Heads up
 
-- **`scr review` returns at once; `scr review --wait` is what blocks**, for up to 1800 s per call, and only in the background. Never run `--wait` in the foreground as a way to "wait for the reviewer".
+- **`scr review` returns at once; `scr review --wait` is what blocks**, indefinitely by default, and only in the background. Never run `--wait` in the foreground as a way to "wait for the reviewer".
 - If the viewer misbehaves after scr was upgraded (a request 404s, a feature is missing), the server is still running the old build: `scr runs restart <run_id>`.
 - The reviewer can send at any time, including while you are working on an earlier batch. A batch landing is a background task completing; handle it at the next reasonable moment.
 - `/scr:review` is user-triggered. Don't call `scr review` pre-emptively from other slash commands or conversations.

@@ -29,8 +29,6 @@ from typing import Any, TextIO
 from .. import paths
 from . import comments
 
-WAIT_TIMEOUT = 1800
-
 #: Slack the client allows past the server-side timeout before it treats
 #: the socket as dead.
 _WAIT_SLACK = 30.0
@@ -130,7 +128,9 @@ class ServerRefused(Exception):
     """The server answered `/wait` with an error status."""
 
 
-def run_wait(run_dir: paths.RunDir, *, timeout: float, out: TextIO | None = None, err: TextIO | None = None) -> int:
+def run_wait(
+    run_dir: paths.RunDir, *, timeout: float | None = None, out: TextIO | None = None, err: TextIO | None = None
+) -> int:
     """`scr review --wait`: block for the next batch and print the outcome.
 
     Returns the exit code. 0 with a first line of `status: batch`,
@@ -146,7 +146,7 @@ def run_wait(run_dir: paths.RunDir, *, timeout: float, out: TextIO | None = None
     )
 
 
-def _run_wait(run_dir: paths.RunDir, *, timeout: float, out: TextIO, err: TextIO) -> int:
+def _run_wait(run_dir: paths.RunDir, *, timeout: float | None, out: TextIO, err: TextIO) -> int:
     if not run_dir.meta.exists():
         err.write(f"scr review --wait: unknown run id {run_dir.slug!r} (no run at {run_dir.path})\n")
         return 2
@@ -175,7 +175,8 @@ def _run_wait(run_dir: paths.RunDir, *, timeout: float, out: TextIO, err: TextIO
         return 0
     if status == "nothing-yet":
         out.write("status: nothing-yet\n")
-        out.write(f"Nothing sent in the last {int(timeout)}s; the review is still open.\n")
+        interval = "" if timeout is None else f" in the last {int(timeout)}s"
+        out.write(f"Nothing sent{interval}; the review is still open.\n")
         out.flush()
         return 0
     if status == "ended":
@@ -185,13 +186,15 @@ def _run_wait(run_dir: paths.RunDir, *, timeout: float, out: TextIO, err: TextIO
     return 2
 
 
-def _poll_wait(info: ServerInfo, *, timeout: float) -> dict[str, Any]:
+def _poll_wait(info: ServerInfo, *, timeout: float | None) -> dict[str, Any]:
     """One `GET /wait`. Raises OSError (a `URLError` is one) when the
     server cannot be reached, `ServerRefused` on an error status.
     """
-    url = f"{info.url}/wait?{urllib.parse.urlencode({'timeout': timeout})}"
+    url = info.url + "/wait"
+    if timeout is not None:
+        url += "?" + urllib.parse.urlencode({"timeout": timeout})
     try:
-        with urllib.request.urlopen(url, timeout=timeout + _WAIT_SLACK) as r:
+        with urllib.request.urlopen(url, timeout=None if timeout is None else timeout + _WAIT_SLACK) as r:
             return json.loads(r.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         raise ServerRefused(f"/wait answered {e.code}: {e.read().decode('utf-8', 'replace')}") from e

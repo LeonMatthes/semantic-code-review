@@ -93,10 +93,10 @@ Done, the modal and `--yes` go.
 
 - The `/scr:review` command prompt is rewritten around the loop: start,
   wait in the background, discuss each batch as it arrives, answer in
-  the thread, wait again, stop after empty polls, resume on request.
+  the thread, wait again until the review ends.
   `/scr:pr` changes only where it described Done and the modal.
-- `--wait` is re-armed rather than long-lived because of the Bash tool's
-  cap; that is a harness fact, not a design preference.
+- `--wait` blocks indefinitely by default and is re-armed after each
+  batch. An explicit `--wait-timeout` permits a bounded wait.
 - A reviewer running `scr review` in a plain terminal gets the same
   detached server; with no `--wait` attached the drafts accumulate and
   `--wait` after the tab closes prints today's list.

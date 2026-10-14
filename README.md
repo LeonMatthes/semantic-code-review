@@ -213,8 +213,8 @@ The three commands you'll actually use:
   (`scr review e4e8f74 HEAD`, whole-tree) or two `rev:path` blobs
   (`scr review A:old.py B:new.py`, single-file; cross-path shows as a
   rename).
-- `scr review --wait <run_id>` — block (1800 s / 30 minutes by default,
-  `--wait-timeout`) for the next batch of comments the reviewer sends;
+- `scr review --wait <run_id>` — block indefinitely for the next batch
+  of comments the reviewer sends (`--wait-timeout` sets a limit in seconds);
   prints `status: batch` and the batch as markdown, `status:
   nothing-yet`, or `status: ended` with the comments never sent. Exit 0
   for all three, 2 for an unknown run id.

@@ -1006,13 +1006,22 @@ def test_wait_answers_nothing_yet_after_the_timeout(run_dir: paths.RunDir) -> No
     assert not h.session.listening
 
 
-def test_a_send_wakes_a_blocked_wait(run_dir: paths.RunDir) -> None:
+@pytest.mark.parametrize("timeout", [None, 5])
+def test_a_send_wakes_a_blocked_wait(run_dir: paths.RunDir, monkeypatch, timeout: float | None) -> None:
     h = _stream_harness(run_dir)
     h.session.upsert_comment(_note("c1", line=2))
     result: dict = {}
+    wait_timeouts = []
+    condition_wait = h.session._batch_cond.wait
+
+    def record_wait(timeout=None):
+        wait_timeouts.append(timeout)
+        return condition_wait(timeout)
+
+    monkeypatch.setattr(h.session._batch_cond, "wait", record_wait)
 
     def wait() -> None:
-        result.update(h.session.wait_for_batch(timeout=5))
+        result.update(h.session.wait_for_batch(timeout=timeout))
 
     t = threading.Thread(target=wait, daemon=True)
     t.start()
@@ -1023,14 +1032,20 @@ def test_a_send_wakes_a_blocked_wait(run_dir: paths.RunDir) -> None:
     t.join(timeout=5)
 
     assert not t.is_alive()
+    assert wait_timeouts
+    if timeout is None:
+        assert all(wait_timeout is None for wait_timeout in wait_timeouts)
+    else:
+        assert all(0 < wait_timeout <= timeout for wait_timeout in wait_timeouts)
     assert result["status"] == "batch" and [e["comment"]["id"] for e in result["entries"]] == ["c1"]
     assert not h.session.listening
 
 
-def test_close_ends_a_blocked_wait(run_dir: paths.RunDir) -> None:
+@pytest.mark.parametrize("timeout", [None, 5])
+def test_close_ends_a_blocked_wait(run_dir: paths.RunDir, timeout: float | None) -> None:
     h = _stream_harness(run_dir)
     result: dict = {}
-    t = threading.Thread(target=lambda: result.update(h.session.wait_for_batch(timeout=5)), daemon=True)
+    t = threading.Thread(target=lambda: result.update(h.session.wait_for_batch(timeout=timeout)), daemon=True)
     t.start()
     _wait_until(lambda: h.session.listening, what="the waiter to attach")
 

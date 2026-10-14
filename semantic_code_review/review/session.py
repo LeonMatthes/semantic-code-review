@@ -443,7 +443,7 @@ class ReviewSession:
         with self._batch_cond:
             return self._listeners > 0
 
-    def wait_for_batch(self, *, timeout: float) -> dict[str, Any]:
+    def wait_for_batch(self, *, timeout: float | None = None) -> dict[str, Any]:
         """Block until a [[batch]] is pending, `timeout` seconds pass, or
         the session closes; deliver the oldest pending batch if there is one.
 
@@ -463,7 +463,7 @@ class ReviewSession:
         """
         if self._github is not None:
             raise ReviewSessionError(409, "this review's counterpart is GitHub; there is no stream to wait on")
-        deadline = time.monotonic() + timeout
+        deadline = None if timeout is None else time.monotonic() + timeout
         with self._batch_cond:
             self._listeners += 1
             if self._listeners == 1:
@@ -478,8 +478,8 @@ class ReviewSession:
                         # cannot both take the same batch.
                         batch = self.store.deliver(pending[0][0])
                         break
-                    remaining = deadline - time.monotonic()
-                    if remaining <= 0:
+                    remaining = None if deadline is None else deadline - time.monotonic()
+                    if remaining is not None and remaining <= 0:
                         return {"status": "nothing-yet"}
                     self._batch_cond.wait(remaining)
             finally:

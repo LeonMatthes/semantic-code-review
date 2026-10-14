@@ -110,10 +110,10 @@ def review(
             "all three, 2 for an unknown run id."
         ),
     ),
-    wait_timeout: int = typer.Option(
-        stream.WAIT_TIMEOUT,
+    wait_timeout: int | None = typer.Option(
+        None,
         "--wait-timeout",
-        help="Seconds a --wait blocks before answering `nothing-yet`.",
+        help="Seconds a --wait blocks before answering `nothing-yet`. Waits indefinitely when omitted.",
     ),
     codex_thread: str = typer.Option(
         None, "--codex-thread", help="With --wait, queue the result to this Codex thread instead of stdout."
