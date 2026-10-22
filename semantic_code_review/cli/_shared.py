@@ -110,18 +110,20 @@ def configure_logging(verbose: bool) -> None:
         h.setLevel(level)
 
 
-def select_client(backend: str, *, model: str) -> Client:
-    """Resolve a backend name to a `Client` for the augment pipeline.
+def resolve_backend(backend: str | None, *, augment: bool) -> str:
+    backend = get_config().resolve_backend(backend)
+    if backend == "auto" and augment:
+        from .. import backends as backend_registry
 
-    `backend` is "auto" or any name in `get_config().backends` (builtins +
-    user-defined `[backends.<name>]` entries). All dispatch lives in
-    `semantic_code_review.backends`; this is the CLI's only entry point.
-    """
+        return backend_registry.resolve_auto(config=get_config())
+    return backend
+
+
+def select_client(backend: str, *, model: str) -> Client:
+    """Resolve a backend name to a `Client` for the augment pipeline."""
     from .. import backends as _backends
 
     cfg = get_config()
-    if backend == "auto":
-        backend = _backends.resolve_auto(config=cfg)
     return _backends.get(backend, config=cfg).resolve(model=model)
 
 
@@ -185,6 +187,7 @@ __all__ = [
     "configure_logging",
     "get_config",
     "load_dotenv",
+    "resolve_backend",
     "resolve_explainer_prompt",
     "resolve_extra_review_prompt",
     "select_client",

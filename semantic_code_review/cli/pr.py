@@ -24,6 +24,7 @@ from . import app
 from ._shared import (
     configure_logging,
     get_config,
+    resolve_backend,
     resolve_explainer_prompt,
     resolve_extra_review_prompt,
     select_client,
@@ -104,7 +105,7 @@ def pr(
         raise typer.Exit(code=2)
 
     cfg = get_config()
-    backend = cfg.resolve_backend(backend)
+    backend = resolve_backend(backend, augment=augment)
     model = cfg.resolve_model(backend=backend, cli_value=model)
     extra_review_prompt = resolve_extra_review_prompt(extra_prompt) if augment else None
     house_style = resolve_explainer_prompt(explainer_prompt) if augment else None
