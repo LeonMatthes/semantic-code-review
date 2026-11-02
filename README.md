@@ -398,11 +398,18 @@ in the repo's GitHub settings.
 
 ## Supply-chain hygiene
 
-Every external dependency is pinned by exact version and SHA-256
-hash. The `bin/scr` bootstrap installs with
-`pip install --require-hashes` and `npm ci`, so any on-disk artifact
-whose hash doesn't match the lockfile fails the install rather than
-silently landing.
+Runtime dependencies are pinned by exact version or source revision and
+SHA-256 hash. The `bin/scr` bootstrap installs with
+`pip install --require-hashes` and `npm ci`, rejecting artifacts whose
+hashes do not match the lockfiles.
+
+Slint's grammar is an explicitly accepted source-build exception: its exact
+GitHub revision and archive hash are pinned, and installation requires a C
+compiler. The runtime archive hash does not cover the isolated build's
+`setuptools` and `wheel` dependencies. To use the separately hash-pinned build
+tools, install `build-requirements.lock` first and pass `--no-build-isolation`
+when installing the runtime dependencies. The bootstrap retains the default
+isolated-build behavior.
 
 Lockfiles (all committed):
 

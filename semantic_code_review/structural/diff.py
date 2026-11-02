@@ -119,12 +119,7 @@ def flatten(symbols: list[Symbol]) -> dict[str, Symbol]:
     return out
 
 
-def _span_text(src: str, rng: SymbolRange) -> str:
-    """The source lines the symbol spans, 1-indexed inclusive."""
-    return "\n".join(src.splitlines()[rng.start_line - 1 : rng.end_line])
-
-
-def _body_sha(src: str | None, sym: Symbol) -> str:
+def _body_sha(src: str | None, sym: Symbol, source_lines: list[bytes] | None = None) -> str:
     """Digest of a symbol's span text.
 
     `src` is `None` only when the file is absent on that side, in which
@@ -132,7 +127,12 @@ def _body_sha(src: str | None, sym: Symbol) -> str:
     """
     if src is None:
         raise ValueError(f"no source for {sym.qualified_name}: a symbol cannot come from an absent file")
-    return hashlib.sha256(_span_text(src, sym.range).encode("utf-8")).hexdigest()
+    lines = source_lines if source_lines is not None else src.encode("utf-8").splitlines()
+    span = lines[sym.range.start_line - 1 : sym.range.end_line]
+    if span and not sym.pair_by_name:
+        span[-1] = span[-1][: sym.range.end_col]
+        span[0] = span[0][sym.range.start_col :]
+    return hashlib.sha256(b"\n".join(span)).hexdigest()
 
 
 def _changed(
@@ -171,22 +171,45 @@ def diff_file(
 
     Cross-file relocation is not visible here; `merge` resolves it.
     """
-    b = flatten(base)
-    h = flatten(head)
+    base_symbols = flatten(base)
+    head_symbols = flatten(head)
+    base_lines = base_src.encode("utf-8").splitlines() if base_src is not None else []
+    head_lines = head_src.encode("utf-8").splitlines() if head_src is not None else []
+    base_digests = {name: _body_sha(base_src, symbol, base_lines) for name, symbol in base_symbols.items()}
+    head_digests = {name: _body_sha(head_src, symbol, head_lines) for name, symbol in head_symbols.items()}
+    anonymous_candidates: dict[tuple[str, str, str], list[Symbol]] = {}
+    for name, symbol in reversed(list(base_symbols.items())):
+        if not symbol.pair_by_name:
+            anonymous_candidates.setdefault((name.rpartition(".")[0], symbol.kind, base_digests[name]), []).append(
+                symbol
+            )
+    pairs: dict[str, Symbol] = {}
+    used_base: set[str] = set()
+    for name, symbol in head_symbols.items():
+        candidate = base_symbols.get(name) if symbol.pair_by_name else None
+        if candidate is not None and not candidate.pair_by_name:
+            candidate = None
+        if not symbol.pair_by_name:
+            parent_name = name.rpartition(".")[0]
+            parent = pairs.get(parent_name)
+            if parent is not None:
+                candidates = anonymous_candidates.get((parent.qualified_name, symbol.kind, head_digests[name]), [])
+                candidate = candidates.pop() if candidates else None
+        if candidate is not None:
+            pairs[name] = candidate
+            used_base.add(candidate.qualified_name)
     delta = SymbolDelta(
-        added=[_changed(path, h[q], head_src) for q in h if q not in b],
-        removed=[_changed(path, b[q], base_src) for q in b if q not in h],
+        added=[_changed(path, symbol, head_src) for name, symbol in head_symbols.items() if name not in pairs],
+        removed=[_changed(path, symbol, base_src) for name, symbol in base_symbols.items() if name not in used_base],
     )
-    for q, hs in h.items():
-        bs = b.get(q)
-        if bs is None:
+    for name, base_symbol in pairs.items():
+        head_symbol = head_symbols[name]
+        if head_digests[name] == base_digests[base_symbol.qualified_name]:
+            if head_symbol.range != base_symbol.range:
+                delta.moved.append(_changed(path, head_symbol, head_src))
             continue
-        if _body_sha(head_src, hs) == _body_sha(base_src, bs):
-            if hs.range != bs.range:
-                delta.moved.append(_changed(path, hs, head_src))
-            continue
-        reason = ChangeReason.SIGNATURE if hs.signature != bs.signature else ChangeReason.BODY
-        delta.modified.append(_changed(path, hs, head_src, reason=reason))
+        reason = ChangeReason.SIGNATURE if head_symbol.signature != base_symbol.signature else ChangeReason.BODY
+        delta.modified.append(_changed(path, head_symbol, head_src, reason=reason))
     return delta
 
 

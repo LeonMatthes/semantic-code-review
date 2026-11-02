@@ -149,7 +149,7 @@ def grep(cwd: Path, pattern: str, path_glob: str | None, max_hits: int) -> str:
     return stdout
 
 
-def grep_files(cwd: Path, pattern: str, path_glob: str | None, max_files: int) -> list[str]:
+def grep_files(cwd: Path, pattern: str, path_glob: str | None, max_files: int | None) -> list[str]:
     """Paths of files containing `pattern` — ``git grep -l --untracked``.
 
     A file list rather than matching lines: a caller narrowing a set of

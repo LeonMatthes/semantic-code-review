@@ -316,13 +316,26 @@ def _symbol_tree_blocks(
     # Live side is head for added/modified, base for removed. `delta.moved`
     # is deliberately absent: byte-identical code is context, not a change.
     changed: dict[str, tuple[str, structural.ChangedSymbol, list[str]]] = {}
+    head_flat = structural.flatten(head_syms)
+    base_flat = structural.flatten(base_syms)
     for status, spans, syms in (
         ("added", head_spans, delta.added),
         ("modified", head_spans, delta.modified),
         ("removed", base_spans, delta.removed),
     ):
         for cs in syms:
-            changed[cs.qualified_name] = (status, cs, _overlapping_hunks(spans, cs.range))
+            hunk_ids = _overlapping_hunks(spans, cs.range)
+            previous = changed.get(cs.qualified_name)
+            symbol = head_flat.get(cs.qualified_name) or base_flat.get(cs.qualified_name)
+            if previous is not None and symbol is not None and not symbol.pair_by_name:
+                previous_status, previous_symbol, previous_hunks = previous
+                changed[cs.qualified_name] = (
+                    f"{previous_status}/{status}",
+                    previous_symbol,
+                    list(dict.fromkeys([*previous_hunks, *hunk_ids])),
+                )
+            else:
+                changed[cs.qualified_name] = (status, cs, hunk_ids)
     if not changed:
         return []
 
@@ -349,8 +362,6 @@ def _symbol_tree_blocks(
 
     # Fill metadata for synthesized ancestors from the live forests so the
     # context node shows the class's real name/kind, not just a name guess.
-    head_flat = structural.flatten(head_syms)
-    base_flat = structural.flatten(base_syms)
     for qn, node in nodes.items():
         if node.status is None:
             sym = head_flat.get(qn) or base_flat.get(qn)
@@ -501,14 +512,26 @@ def _symbol_context_blocks(hunks: list[dict[str, Any]], syms: _FileSymbols) -> d
                 line = row[f"{side}_line"]
                 symbol = _context_enclosing_symbol(symbols, line) if line is not None else None
                 if symbol is not None:
-                    if not row[f"{side}_text"].strip() and symbol.kind in ("class", "module", "trait", "interface"):
+                    if not row[f"{side}_text"].strip() and symbol.kind in (
+                        "class",
+                        "module",
+                        "trait",
+                        "interface",
+                        "component",
+                        "global",
+                        "element",
+                    ):
                         continue
                     selected[side][(symbol.range.start_line, symbol.range.end_line)] = symbol
         names = {symbol.qualified_name for symbols in selected.values() for symbol in symbols.values()}
         for side, symbols in definitions.items():
             for name in names:
                 candidates = symbols.get(name, [])
-                if len(candidates) == 1 and all(len(definitions[image].get(name, [])) == 1 for image in forests):
+                if (
+                    len(candidates) == 1
+                    and candidates[0].pair_by_name
+                    and all(len(definitions[image].get(name, [])) == 1 for image in forests)
+                ):
                     symbol = candidates[0]
                     selected[side][(symbol.range.start_line, symbol.range.end_line)] = symbol
         if names:
@@ -530,7 +553,8 @@ def _context_enclosing_symbol(symbols: list[structural.Symbol], line: int) -> st
     for symbol in symbols:
         span = symbol.context_range or symbol.range
         if span.start_line <= line <= span.end_line:
-            return _context_enclosing_symbol(symbol.children, line) or symbol
+            child = _context_enclosing_symbol(symbol.children, line)
+            return child if child is not None and not child.context_parent else symbol
     return None
 
 

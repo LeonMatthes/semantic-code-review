@@ -2098,6 +2098,7 @@ dependencies = [
     { name = "tree-sitter-javascript" },
     { name = "tree-sitter-python" },
     { name = "tree-sitter-rust" },
+    { name = "tree-sitter-slint" },
     { name = "tree-sitter-typescript" },
     { name = "typer" },
     { name = "unidiff" },
@@ -2136,6 +2137,7 @@ requires-dist = [
     { name = "tree-sitter-javascript", specifier = "==0.25.0" },
     { name = "tree-sitter-python", specifier = "==0.25.0" },
     { name = "tree-sitter-rust", specifier = "==0.24.2" },
+    { name = "tree-sitter-slint", url = "https://github.com/slint-ui/tree-sitter-slint/archive/b494447aeb10e540b9f0fbde08748c052859e42d.tar.gz" },
     { name = "tree-sitter-typescript", specifier = "==0.23.2" },
     { name = "typer", specifier = "==0.24.2" },
     { name = "unidiff", specifier = "==0.7.5" },
@@ -2355,6 +2357,16 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/34/71/7ef609894dbfe5699eb16f7471f9b8af1d958d8ba3e29c238d7607e8cb47/tree_sitter_rust-0.24.2-cp39-abi3-win_amd64.whl", hash = "sha256:4529c125d928882ddfb879fdc6bc0704913261ecc078b6fa7902559e0daf200d", size = 129422, upload-time = "2026-03-27T21:08:54.031Z" },
     { url = "https://files.pythonhosted.org/packages/b9/d8/050a781172745bc345f98abb7c56e72022ea0790f8e793de981c83c2ef15/tree_sitter_rust-0.24.2-cp39-abi3-win_arm64.whl", hash = "sha256:66ba90f61bd54f4c4f5d30434957daf64507c16b0313df76becb37d63f70a227", size = 128245, upload-time = "2026-03-27T21:08:54.803Z" },
 ]
+
+[[package]]
+name = "tree-sitter-slint"
+version = "0.0.1"
+source = { url = "https://github.com/slint-ui/tree-sitter-slint/archive/b494447aeb10e540b9f0fbde08748c052859e42d.tar.gz" }
+sdist = { hash = "sha256:a593f6952a75e206839e26f918f901ec7a89ca99d77bd9713119318132df3a8b" }
+
+[package.metadata]
+requires-dist = [{ name = "tree-sitter", marker = "extra == 'core'", specifier = "~=0.21" }]
+provides-extras = ["core"]
 
 [[package]]
 name = "tree-sitter-typescript"

@@ -46,8 +46,9 @@ HTTP server with a back-channel:
   guessing — and the model no longer restates it, which is what its
   `symbols_*` fields were (ADR 0001, amended).
 
-Grammars ship as four individual packages — `tree-sitter-python`,
-`tree-sitter-javascript`, `tree-sitter-typescript`, `tree-sitter-rust`.
+Grammars ship as individual packages — `tree-sitter-python`,
+`tree-sitter-javascript`, `tree-sitter-typescript`, `tree-sitter-rust`,
+and the pinned `tree-sitter-slint` source archive.
 Other languages degrade to the indent-based fold fallback: the floor is
 unchanged, the ceiling rises only for what we ship.
 
@@ -74,6 +75,35 @@ associated items appear under the nearest captured enclosing definition,
 or at the root; they are not attached to a separately declared struct.
 Repeated names can collide in the change detector's qualified-name map.
 The follow-up is [Rust symbol identity across impl blocks](PARKED_IDEAS.md#rust-symbol-identity-across-impl-blocks).
+
+### Slint
+
+Standalone `.slint` files use `slint-ui/tree-sitter-slint` pinned to
+`b494447aeb10e540b9f0fbde08748c052859e42d`. The source archive and its
+SHA-256 are recorded in the dependency locks. Installation builds the native
+grammar extension and requires a C compiler; no grammar publication is needed.
+The direct URL dependency supports local and source installs; PyPI does not
+accept releases with direct URL requirements.
+
+The outline includes components, globals, interfaces, structs, enums, functions,
+properties, callbacks, handlers, and nested elements. Named elements use their
+Slint id; anonymous elements use their type and a source-order ordinal such as
+`<Text>#1`. Handler names include `=>` to distinguish them from declarations.
+Export and `@rust-attr` wrappers remain attached to expansion context.
+
+Property and callback edits expand their containing element or declaration.
+Function and handler edits expand their full body. Conditional and repeated
+element context includes the condition or loop header. Old and new images
+are selected independently. Anonymous element ordinals are display names,
+not cross-revision identities: exact unchanged bodies are matched as a
+multiset within matched parents for structural deltas, and modified bodies can appear as removed
+and added. Anonymous subtrees do not pull context from the opposite image
+by name, because insertion or deletion can change their ordinals.
+
+References are name-based syntax matches, including hyphenated names, calls,
+and declared types. They do not resolve imports, scopes, aliases, or bindings.
+Rust `slint!` macro injection and Slint syntax highlighting are outside this
+structural integration.
 
 ## Not yet built
 

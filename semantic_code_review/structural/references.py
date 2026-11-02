@@ -29,6 +29,7 @@ import ast
 import dataclasses
 import re
 
+from . import slint
 from .parse import _load, language_for_path
 
 _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -148,11 +149,14 @@ def _tags_references(source: str, lang_name: str, name: str) -> list[Reference]:
         raise ParseFailed(str(e)) from e
     caps = QueryCursor(query).captures(tree.root_node)
     out: list[Reference] = []
+    identifier = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*") if lang_name == "slint" else _IDENTIFIER
     for capture, nodes in caps.items():
         if not capture.startswith("reference"):
             continue
         kind = capture.split(".", 1)[-1]
         for node in nodes:
+            if lang_name == "slint" and node.parent is not None and slint.is_property_alias(node.parent):
+                continue
             text = data[node.start_byte : node.end_byte].decode("utf-8", "replace")
             # The capture spans the whole expression — `new Thing()`,
             # `foo.bar(x)` — so match on the identifiers inside its
@@ -162,7 +166,11 @@ def _tags_references(source: str, lang_name: str, name: str) -> list[Reference]:
             # expression), leaving an empty head; fall back to the whole
             # captured text so the callee is still seen.
             head = text.split("(", 1)[0] or text
-            if name in _IDENTIFIER.findall(head):
+            identifiers = identifier.findall(head)
+            if lang_name == "slint":
+                identifiers = [value.replace("_", "-") for value in identifiers]
+            wanted = name.replace("_", "-") if lang_name == "slint" else name
+            if wanted in identifiers:
                 out.append(Reference(line=node.start_point[0] + 1, kind=kind, text=text.splitlines()[0][:120]))
     return sorted(out, key=lambda r: r.line)
 

@@ -211,3 +211,58 @@ def test_an_untracked_file_is_searched(repo: RepoTools, monkeypatch: pytest.Monk
     out = repo.references("np")
 
     assert "unstaged.py" in out
+
+
+@pytest.mark.parametrize("has_ripgrep", _BACKENDS)
+@pytest.mark.parametrize("query", ["some-long-name", "some_long_name"])
+def test_slint_mixed_separators_reach_parser_and_preserve_candidate_cap(repo, monkeypatch, has_ripgrep, query):
+    from semantic_code_review.augment import tools as tools_mod
+
+    monkeypatch.setattr(tools_mod, "_HAS_RIPGREP", has_ripgrep)
+    for number, spelling in enumerate(["some_long-name", "some-long_name"]):
+        (repo.head_worktree / f"mixed{number}.slint").write_text(f"component Main {{ {spelling}: 1; }}\n")
+    (repo.head_worktree / "literal.py").write_text("some_long_name()\n")
+    _sh(repo.head_worktree, "git", "add", ".")
+    out = repo.references(query, path_glob="*.slint")
+    assert out.startswith("2 use site(s)")
+    assert all(f"mixed{number}.slint:1" in out for number in range(2))
+    assert "fallback" not in out
+    assert "0 use site(s)" in repo.references("some-long-name", path_glob="*.py")
+    repo.REFERENCE_FILE_CAP = 1
+    capped = repo.references(query, path_glob="*.slint")
+    assert capped.startswith("1+ use site(s)")
+    assert "lower bound" in capped
+
+
+@pytest.mark.parametrize("has_ripgrep", _BACKENDS)
+@pytest.mark.parametrize("path_glob", [None, "*"])
+def test_slint_separator_candidates_exclude_other_languages_before_cap(repo, monkeypatch, has_ripgrep, path_glob):
+    from semantic_code_review.augment import tools as tools_mod
+
+    monkeypatch.setattr(tools_mod, "_HAS_RIPGREP", has_ripgrep)
+    for number in range(6):
+        extension = "md" if number % 2 else "sh"
+        (repo.head_worktree / f"alternate{number}.{extension}").write_text("some-name\n")
+    (repo.head_worktree / "exact.py").write_text("some_name()\n")
+    _sh(repo.head_worktree, "git", "add", ".")
+    repo.REFERENCE_FILE_CAP = 1
+    candidates, truncated = repo._reference_candidates("some_name", path_glob)
+    assert candidates == ["exact.py"]
+    assert not truncated
+    out = repo.references("some_name", path_glob=path_glob)
+    assert out.startswith("1 use site(s)")
+    assert "did not parse" not in out
+    assert "lower bound" not in out
+    for number in range(3):
+        (repo.head_worktree / f"slint{number}.slint").write_text("component Main { some-name: 1; }\n")
+    _sh(repo.head_worktree, "git", "add", ".")
+    repo.REFERENCE_FILE_CAP = 3
+    candidates, truncated = repo._reference_candidates("some_name", path_glob)
+    assert candidates[0] == "exact.py"
+    assert len(candidates) == 3
+    assert all(candidate.endswith(".slint") for candidate in candidates[1:])
+    assert truncated
+    out = repo.references("some_name", path_glob=path_glob)
+    assert out.startswith("3+ use site(s)")
+    assert "lower bound" in out
+    assert "did not parse" not in out

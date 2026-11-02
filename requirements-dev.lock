@@ -1527,6 +1527,9 @@ tree-sitter-rust==0.24.2 \
     --hash=sha256:da2b86099028fd42c6cd32878b7b16b01f8aac0f7b0e98742b7fa6bc3cf09b89 \
     --hash=sha256:e033c5a93b57c88e0a835880de39fc802909ff69f57aaff6000211c196ea5190
     # via semantic-code-review (pyproject.toml)
+tree-sitter-slint @ https://github.com/slint-ui/tree-sitter-slint/archive/b494447aeb10e540b9f0fbde08748c052859e42d.tar.gz \
+    --hash=sha256:a593f6952a75e206839e26f918f901ec7a89ca99d77bd9713119318132df3a8b
+    # via semantic-code-review (pyproject.toml)
 tree-sitter-typescript==0.23.2 \
     --hash=sha256:05db58f70b95ef0ea126db5560f3775692f609589ed6f8dd0af84b7f19f1cbb7 \
     --hash=sha256:3cd752d70d8e5371fdac6a9a4df9d8924b63b6998d268586f7d374c9fba2a478 \

@@ -60,10 +60,13 @@ to help.
 - **Engine:** `tree-sitter` core + curated, individually
   **hash-pinned** grammar wheels. Rejected: `tree-sitter-language-pack`
   (one large opaque native blob, undercuts the auditable-minimal
-  posture) and build-from-source (needs a toolchain, violates
-  `--require-hashes` / `--ignore-scripts`).
+  posture). Slint is an explicitly accepted source-build exception: its
+  grammar comes from an exact revision and hash-pinned source archive and
+  requires a C compiler. Runtime archive hashes do not cover isolated
+  `setuptools` / `wheel` build dependencies; `build-requirements.lock` pins
+  those separately for installs using `--no-build-isolation`.
 - **Starter languages:** Python, TypeScript/TSX, JavaScript. Adding a
-  language is a deliberate act (new pinned wheel + its tag query).
+  language is a deliberate act (new pinned grammar package + its tag query).
 - **Source:** parse **both `base/` and `head/` worktrees** for changed
   files, eagerly; parse any file at any revision **on demand** (reuses
   `RepoTools.read_file_at` → `git show <sha>:<path>`). Added / removed /

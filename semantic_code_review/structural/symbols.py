@@ -40,5 +40,7 @@ class Symbol(BaseModel):
     qualified_name: str
     range: SymbolRange
     context_range: SymbolRange | None = Field(default=None, exclude=True)
+    context_parent: bool = Field(default=False, exclude=True)
+    pair_by_name: bool = Field(default=True, exclude=True)
     signature: str | None = None
     children: list[Symbol] = Field(default_factory=list)

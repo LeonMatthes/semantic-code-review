@@ -25,6 +25,7 @@ from pathlib import Path
 
 from tree_sitter import Language, Node, Parser, Query, QueryCursor
 
+from . import slint
 from .symbols import Symbol, SymbolRange
 
 log = logging.getLogger(__name__)
@@ -145,6 +146,7 @@ _REGISTRY: dict[str, _LangSupport] = {
     "typescript": _LangSupport(extensions=(".ts", ".mts", ".cts"), loader=_typescript_support),
     "tsx": _LangSupport(extensions=(".tsx",), loader=_tsx_support),
     "rust": _LangSupport(extensions=(".rs",), loader=_rust_support),
+    "slint": _LangSupport(extensions=(".slint",), loader=slint.support),
 }
 
 _EXT_TO_LANG: dict[str, str] = {ext: name for name, spec in _REGISTRY.items() for ext in spec.extensions}
@@ -189,6 +191,15 @@ def outline_symbols(source: bytes | str, lang_name: str) -> list[Symbol]:
         language, query = _load(lang_name)
         tree = Parser(language).parse(source)
         defs = _collect_definitions(tree.root_node, query, source)
+        if lang_name == "slint":
+            defs = [
+                definition
+                for definition in defs
+                if definition.node.type != "binding_alias" or slint.is_property_alias(definition.node)
+            ]
+            for definition in defs:
+                definition.name = slint.definition_name(definition.node, definition.name, source)
+                definition.context_nodes.extend(slint.context_nodes(definition.node))
         return _nest(defs, source, lang_name)
     except Exception as e:  # noqa: BLE001 — documented contract: any parse failure degrades to []
         log.debug("structural parse failed for %s: %s", lang_name, e)
@@ -224,6 +235,7 @@ def _nest(defs: list[_RawDef], source: bytes, lang_name: str) -> list[Symbol]:
     defs.sort(key=lambda definition: (definition.node.start_byte, -definition.node.end_byte))
     roots: list[Symbol] = []
     stack: list[tuple[_RawDef, Symbol]] = []
+    anonymous_counts: dict[str, int] = {}
     for definition in defs:
         symbol = Symbol(
             kind=definition.kind,
@@ -241,6 +253,15 @@ def _nest(defs: list[_RawDef], source: bytes, lang_name: str) -> list[Symbol]:
             parent_symbol.children.append(symbol)
         else:
             roots.append(symbol)
+        if lang_name == "slint":
+            symbol.context_parent = symbol.kind in ("property", "callback")
+            anonymous = definition.node.type == "component" and definition.node.child_by_field_name("id") is None
+            symbol.pair_by_name = not anonymous and (not stack or stack[-1][1].pair_by_name)
+            if anonymous:
+                ordinal = anonymous_counts.get(symbol.qualified_name, 0) + 1
+                anonymous_counts[symbol.qualified_name] = ordinal
+                symbol.name = f"{symbol.name}#{ordinal}"
+                symbol.qualified_name = f"{symbol.qualified_name}#{ordinal}"
         stack.append((definition, symbol))
     return roots
 
@@ -395,6 +416,7 @@ _SIGNATURE_EXTRACTORS: dict[str, Callable[[Node, bytes], str | None]] = {
     "typescript": _ts_signature,
     "tsx": _ts_signature,
     "rust": _rust_signature,
+    "slint": slint.signature,
 }
 
 

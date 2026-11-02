@@ -456,24 +456,28 @@ class RepoTools:
         silently dropped most matching files while the caller went on to
         report a definite total.
         """
-        limit = self.REFERENCE_FILE_CAP + 1
-        if _HAS_RIPGREP:
-            # Mirrors `grep`'s backend choice: ripgrep sees the whole
-            # worktree, `git grep` only tracked files.
-            args = ["rg", "--files-with-matches", "-e", name]
-            if path_glob:
-                args += ["--glob", path_glob]
-            args.append(str(self.head_worktree))
-            proc = subprocess.run(args, capture_output=True, text=True, check=False)
-            if proc.returncode not in (0, 1):
-                return [], False
-            prefix = str(self.head_worktree) + os.sep
-            found = [ln.removeprefix(prefix) for ln in proc.stdout.splitlines() if ln.strip()][:limit]
-        else:
+
+        def matching_paths(search_pattern: str) -> list[str]:
+            if _HAS_RIPGREP:
+                args = ["rg", "--files-with-matches", "-e", search_pattern]
+                if path_glob:
+                    args += ["--glob", path_glob]
+                args.append(str(self.head_worktree))
+                process = subprocess.run(args, capture_output=True, text=True, check=False)
+                if process.returncode not in (0, 1):
+                    return []
+                prefix = str(self.head_worktree) + os.sep
+                return [line.removeprefix(prefix) for line in process.stdout.splitlines() if line.strip()]
             try:
-                found = git_ops.grep_files(self.head_worktree, name, path_glob, limit)
+                return git_ops.grep_files(self.head_worktree, search_pattern, path_glob, None)
             except git_ops.GitError:
-                return [], False
+                return []
+
+        found = matching_paths(name)
+        if "-" in name or "_" in name:
+            pattern = "".join("[-_]" if character in "-_" else character for character in name)
+            found.extend(path for path in matching_paths(pattern) if structural.language_for_path(path) == "slint")
+        found = list(dict.fromkeys(found))
         if len(found) > self.REFERENCE_FILE_CAP:
             return found[: self.REFERENCE_FILE_CAP], True
         return found, False
